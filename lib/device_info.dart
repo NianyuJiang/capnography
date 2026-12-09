@@ -89,9 +89,17 @@ class DeviceInfo {
   bool get hasProblem => flashErrors > 0 || notifyErrors > 0 || !historyReady;
 
   /// One-line summary for the recording notes.
-  String summary() {
-    final b = StringBuffer('calibrated: ${calibrated ? 'yes' : 'no'}');
-    if (calibrated) b.write(', threshold ${threshold.toStringAsFixed(1)}');
+  /// [continuous] = the non-microphone board, where the "threshold" field
+  /// carries the breath period (ms) and "calibrated" means exhale tracking.
+  String summary({bool continuous = false}) {
+    final b = StringBuffer(continuous
+        ? 'exhale tracking: ${calibrated ? 'active' : 'learning'}'
+        : 'calibrated: ${calibrated ? 'yes' : 'no'}');
+    if (calibrated) {
+      b.write(continuous
+          ? ', breath period ${(threshold / 1000).toStringAsFixed(1)} s'
+          : ', threshold ${threshold.toStringAsFixed(1)}');
+    }
     b.write(', history buffer: ${historyReady ? 'ready' : 'NOT available'}'
         ' ($histRecords stored)');
     b.write(', flash errors: $flashErrors, notify errors: $notifyErrors');

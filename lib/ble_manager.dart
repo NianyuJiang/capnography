@@ -481,6 +481,12 @@ class BleManager {
 
       if (co2Ok) session.addSample(co2);
       if (rmsOk) session.addRmsSample(rms, isBreath);
+      if (payload.length >= 16) {
+        final tempC = view.getFloat32(3 * 4, Endian.little);
+        if (tempC.isFinite && tempC > -40 && tempC < 150) {
+          session.addTempSample(tempC);
+        }
+      }
       _sampleCtrl.add(SampleEvent(
         session: session,
         co2: co2,

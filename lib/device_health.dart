@@ -122,7 +122,14 @@ class _Poller {
 
     final errTotal = info.flashErrors + info.notifyErrors;
     if (_first) {
-      if (await csv.logEvent(mac, 'Device status: ${info.summary()}')) {
+      // Wait until the person has chosen Microphone / non-Microphone: the
+      // two boards report different things in the same fields.
+      final kind = session.kind;
+      if (kind != null &&
+          await csv.logEvent(
+              mac,
+              'Device status (${kind == DeviceKind.nonMicrophone ? 'non-microphone' : 'microphone'}): '
+              '${info.summary(continuous: kind == DeviceKind.nonMicrophone)}')) {
         _first = false;
         _lastErrTotal = errTotal;
       }

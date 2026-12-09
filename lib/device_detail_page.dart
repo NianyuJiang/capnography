@@ -41,7 +41,7 @@ class DeviceDetailPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _DetailHeader(session: session, tm: tm, accent: accent),
+                    DetailHeader(session: session, tm: tm, accent: accent),
                     const SizedBox(height: 22),
                     _BigReading(session: session, tm: tm, accent: accent),
                     const SizedBox(height: 18),
@@ -78,11 +78,11 @@ class DeviceDetailPage extends StatelessWidget {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-class _DetailHeader extends StatelessWidget {
+class DetailHeader extends StatelessWidget {
   final DeviceSession session;
   final ThemeManager tm;
   final Color accent;
-  const _DetailHeader(
+  const DetailHeader(
       {required this.session, required this.tm, required this.accent});
 
   @override
@@ -708,7 +708,7 @@ class _DeviceStatusRow extends StatelessWidget {
       children: [
         Expanded(child: _DeviceHealthCard(session: session, tm: tm)),
         const SizedBox(width: 8),
-        Expanded(child: _AutoReconnectSwitch(session: session, tm: tm)),
+        Expanded(child: AutoReconnectSwitch(session: session, tm: tm)),
       ],
     );
   }
@@ -792,10 +792,10 @@ class _DeviceHealthCard extends StatelessWidget {
   }
 }
 
-class _AutoReconnectSwitch extends StatelessWidget {
+class AutoReconnectSwitch extends StatelessWidget {
   final DeviceSession session;
   final ThemeManager tm;
-  const _AutoReconnectSwitch({required this.session, required this.tm});
+  const AutoReconnectSwitch({required this.session, required this.tm});
 
   @override
   Widget build(BuildContext context) {

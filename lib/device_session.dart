@@ -23,6 +23,13 @@ import 'device_names.dart';
 //  Lives as long as the device is connected. Survives page navigation
 //  because it's owned by BleManager (a singleton), not any widget.
 // ══════════════════════════════════════════════════════════════════════════
+/// Which board is behind a connection. Both boards advertise the same name
+/// and use the same service, so the person picks it on the Monitor page.
+enum DeviceKind { microphone, nonMicrophone }
+
+/// Remembered per device id while the app runs (survives auto re-connect).
+final Map<String, DeviceKind> _rememberedKinds = {};
+
 class DeviceSession {
   static const int maxPoints = 300;
 
@@ -71,6 +78,13 @@ class DeviceSession {
 
   final Queue<FlSpot> rmsPoints = Queue<FlSpot>();
   final Queue<bool> rmsBreathFlags = Queue<bool>(); // parallel to rmsPoints
+
+  // ── Non-microphone board: exhale-flag and temperature traces ──
+  // One point per live packet; x = packet index, same window as [points].
+  final Queue<FlSpot> flagPoints = Queue<FlSpot>();
+  final Queue<FlSpot> tempPoints = Queue<FlSpot>();
+  double currentTemp = double.nan;
+  double _fx = 0.0, _tx = 0.0;
   double currentRms = 0.0;
   bool currentBreath = false;
 
@@ -93,6 +107,16 @@ class DeviceSession {
   }) : meta = meta ?? const {};
 
   String get mac => device.remoteId.str;
+
+  DeviceKind? get kind => _rememberedKinds[mac];
+  set kind(DeviceKind? k) {
+    if (k == null) {
+      _rememberedKinds.remove(mac);
+    } else {
+      _rememberedKinds[mac] = k;
+    }
+    tick.value++;
+  }
 
   String get displayName {
     final fromMeta = (meta['name'] as String?)?.trim();
@@ -165,6 +189,8 @@ class DeviceSession {
     }
 
     _pushRmsPoint(t, rms, breath);
+    flagPoints.add(FlSpot(_fx++, breath ? 1.0 : 0.0));
+    if (flagPoints.length > maxPoints) flagPoints.removeFirst();
 
     // Rising edge of the on-device breath_flag = one breath.
     if (breath && !_lastBreathFlag) {
@@ -181,6 +207,13 @@ class DeviceSession {
     currentRms = rms;
     currentBreath = breath;
     tick.value++;
+  }
+
+  /// Temperature (deg C) from float 3 of the live packet.
+  void addTempSample(double c) {
+    currentTemp = c;
+    tempPoints.add(FlSpot(_tx++, c));
+    if (tempPoints.length > maxPoints) tempPoints.removeFirst();
   }
 
   void _pushRmsPoint(double t, double value, bool breath) {

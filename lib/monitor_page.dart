@@ -16,6 +16,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'auto_reconnect.dart';
 import 'ble_manager.dart';
 import 'device_session.dart';
+import 'continuous_detail_page.dart';
 import 'device_detail_page.dart';
 import 'glass.dart';
 import 'theme_manager.dart';
@@ -170,208 +171,144 @@ class _DeviceCard extends StatelessWidget {
   final DeviceSession session;
   const _DeviceCard({required this.session});
 
+  void _open(BuildContext context, DeviceKind kind) {
+    session.kind = kind;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => kind == DeviceKind.microphone
+            ? DeviceDetailPage(session: session)
+            : ContinuousDetailPage(session: session),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tm = ThemeManager.instance;
     const accent = ThemeManager.green;
 
-    // GlassCard sits OUTSIDE the per-tick ValueListenableBuilder so its
-    // BackdropFilter blur isn't re-run on every BLE sample — only the
-    // Column below rebuilds live.
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DeviceDetailPage(session: session),
-        ),
-      ),
-      child: GlassCard(
-        accent: accent,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: ValueListenableBuilder<int>(
-          valueListenable: session.tick,
-          builder: (_, __, ___) {
-            final v = session.currentCo2;
-            final intPart = v.floor().toString();
-            final tenths = ((v - v.floor()) * 10).floor();
-
-            return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    // No live data here any more: pick which board this is, and the matching
+    // page opens.
+    return GlassCard(
+      accent: accent,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              // ── Top bar: slot + patient + disconnect ──
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: accent.withValues(alpha: 0.4)),
-                    ),
-                    child: Text(
-                      '#${session.slot}',
-                      style: const TextStyle(
-                        color: accent,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1,
-                      ),
-                    ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: accent.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  '#${session.slot}',
+                  style: const TextStyle(
+                    color: accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          session.patient ?? session.displayName,
-                          style: TextStyle(
-                            color: tm.textPrimary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (session.patient != null)
-                          Text(
-                            session.displayName,
-                            style: TextStyle(
-                              color: tm.textSub,
-                              fontSize: 10,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                      ],
-                    ),
-                  ),
-                  ValueListenableBuilder<String>(
-                    valueListenable: session.elapsedNotifier,
-                    builder: (_, e, __) => Text(
-                      e,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      session.patient ?? session.displayName,
                       style: TextStyle(
-                        color: tm.textSub,
-                        fontSize: 11,
-                        letterSpacing: 1.2,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: tm.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    onTap: () => _confirmDisconnect(context),
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: ThemeManager.red.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: ThemeManager.red.withValues(alpha: 0.4)),
+                    if (session.patient != null)
+                      Text(
+                        session.displayName,
+                        style: TextStyle(color: tm.textSub, fontSize: 10),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      child: const Icon(Icons.power_settings_new,
-                          color: ThemeManager.red, size: 14),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
-
-              // ── Reading + chart row ──
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Reading
-                  SizedBox(
-                    width: 110,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'EtCO₂',
-                          style: TextStyle(
-                            color: tm.textSub,
-                            fontSize: 9,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              intPart,
-                              style: TextStyle(
-                                color: tm.textPrimary,
-                                fontSize: 46,
-                                fontWeight: FontWeight.w200,
-                                height: 0.95,
-                                letterSpacing: -1.5,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures()
-                                ],
-                              ),
-                            ),
-                            Text(
-                              '.$tenths',
-                              style: const TextStyle(
-                                color: accent,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w300,
-                                height: 1.0,
-                                fontFeatures: [
-                                  FontFeature.tabularFigures()
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text(
-                                '%',
-                                style: TextStyle(
-                                  color: tm.textSub,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+              ValueListenableBuilder<String>(
+                valueListenable: session.elapsedNotifier,
+                builder: (_, e, __) => Text(
+                  e,
+                  style: TextStyle(
+                    color: tm.textSub,
+                    fontSize: 11,
+                    letterSpacing: 1.2,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                  const SizedBox(width: 10),
-                  // Mini waveform
-                  Expanded(
-                    child: SizedBox(
-                      height: 86,
-                      child: _MiniWaveform(session: session, accent: accent),
-                    ),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 10),
-
-              // ── Peak readout ──
-              Row(
-                children: [
-                  _MiniStat(
-                    label: 'PEAK',
-                    value: session.peakCo2.toStringAsFixed(2),
-                    unit: '%',
-                    tone: accent,
-                    tm: tm,
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: () => _confirmDisconnect(context),
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: ThemeManager.red.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                        color: ThemeManager.red.withValues(alpha: 0.4)),
                   ),
-                ],
+                  child: const Icon(Icons.power_settings_new,
+                      color: ThemeManager.red, size: 14),
+                ),
               ),
             ],
-            );
-          },
-        ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'SELECT DEVICE TYPE',
+            style: TextStyle(
+              color: tm.textSub,
+              fontSize: 9,
+              letterSpacing: 2,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<int>(
+            valueListenable: session.tick,
+            builder: (_, __, ___) => Row(
+              children: [
+                Expanded(
+                  child: _TypeBox(
+                    icon: Icons.mic_none_rounded,
+                    title: 'Microphone',
+                    subtitle: 'CO₂ + mic RMS + breath flag',
+                    selected: session.kind == DeviceKind.microphone,
+                    onTap: () => _open(context, DeviceKind.microphone),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _TypeBox(
+                    icon: Icons.air_rounded,
+                    title: 'non-Microphone',
+                    subtitle: 'exhale flag · pCO₂ ratio · temp',
+                    selected: session.kind == DeviceKind.nonMicrophone,
+                    onTap: () => _open(context, DeviceKind.nonMicrophone),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -655,6 +592,61 @@ class _ReconnectBanner extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  One of the two "which board is this?" selection boxes.
+// ══════════════════════════════════════════════════════════════════════════
+class _TypeBox extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+  const _TypeBox({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tm = ThemeManager.instance;
+    const accent = ThemeManager.green;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: selected ? 0.14 : 0.05),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: accent.withValues(alpha: selected ? 0.7 : 0.25)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: accent, size: 24),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              style: TextStyle(
+                color: tm.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              style: TextStyle(color: tm.textSub, fontSize: 10, height: 1.3),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
